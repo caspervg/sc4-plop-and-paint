@@ -6,14 +6,14 @@ SC4 Plop and Paint is a SimCity 4 plugin that adds an in-game panel for browsing
 
 ## What it does
 
-`SC4PlopAndPaint.dll` adds an in-game window called `Advanced Plopping & Painting`. Press `O` in a loaded city to open it. The window is split into five tabs: `Buildings & Lots` for browsing and plopping lots, `Props` for painting individual props, `Prop Families` for managing and painting weighted random prop sets, `Flora` for browsing and painting individual flora, and `Flora Collections` for painting derived flora families and multi-stage chains.
+`SC4PlopAndPaint.dll` adds an in-game window called `Advanced Plopping & Painting`. Press `O` in a loaded city to open it. The window is split into eight tabs: `Buildings & Lots` for browsing and plopping lots, `Networks` for dragging NAM override networks and placing network puzzle pieces, `Props` for painting individual props, `Prop Families` for managing and painting weighted random prop sets, `Flora` for browsing and painting individual flora, `Flora Collections` for painting derived flora families and multi-stage chains, `Terrain Paint` for painting areas, lines, brush strokes and road markings on the ground, and `Decals` for stamping single texture decals.
 
 [![Watch the demo on YouTube](docs/images/painting.gif)](https://youtu.be/R7z5wg1KB7E)
 
 _Short demo clip. Click the animation to watch the full video on YouTube._
 
 
-`_SC4PlopAndPaintCacheBuilder.exe` scans your SimCity 4 plugin directories, parses exemplar and cohort data, and writes `lots.cbor`, `props.cbor`, and `flora.cbor` into your Plugins folder. It also fetches the latest [SC4 Prop Texture Catalog](https://github.com/noah-severyn/SC4PropTextureCatalog) into `packs.cbor`, which names and groups ground textures, props and flora by the packs they come from (`--no-packs` skips this, `--update-packs` does only this). The download is skipped while the catalog has not changed. When thumbnail rendering is enabled, it also writes `lot_thumbnails.bin`, `prop_thumbnails.bin`, and `flora_thumbnails.bin`. The DLL reads those cache files when the city loads, which is why rebuilding the cache matters whenever your plugin collection changes.
+`_SC4PlopAndPaintCacheBuilder.exe` scans your SimCity 4 plugin directories, parses exemplar and cohort data, and writes `lots.cbor`, `props.cbor`, `flora.cbor`, and `networks.cbor` into your Plugins folder. It also fetches the latest [SC4 Prop Texture Catalog](https://github.com/noah-severyn/SC4PropTextureCatalog) into `packs.cbor`, which names and groups ground textures, props and flora by the packs they come from (`--no-packs` skips this, `--update-packs` does only this). The download is skipped while the catalog has not changed. When thumbnail rendering is enabled, it also writes `lot_thumbnails.bin`, `prop_thumbnails.bin`, `flora_thumbnails.bin`, and `network_thumbnails.bin`. The DLL reads those cache files when the city loads, which is why rebuilding the cache matters whenever your plugin collection changes.
 
 ## Installation
 
@@ -54,10 +54,13 @@ For the full player guide, including tab-by-tab controls, paint and strip hotkey
 Quick summary:
 
 - `Buildings & Lots` is for browsing and plopping lots, including growables you want to place manually
+- `Networks` is for dragging NAM override networks and placing the puzzle pieces of the game's network menus
 - `Props` is for browsing props, painting a single prop, and removing placed city, lot, and street props with strip mode
 - `Prop Families` is for building weighted prop palettes and painting with them in direct, line, or polygon mode
 - `Flora` is for browsing flora exemplars, painting one flora type, and favoriting individual flora
 - `Flora Collections` is for painting flora families and multi-stage chains derived from the cache
+- `Terrain Paint` is for painting areas, lines, brush strokes and road markings on the ground, with a texture or a plain color
+- `Decals` is for stamping single texture decals on terrain and lot surfaces
 - Paint mode supports grid controls, snapping, undo, line placement, polygon fills, and a live in-world status window
 
 If you just want the basics:
@@ -86,8 +89,8 @@ Color options accept `RRGGBB` or `RRGGBBAA`. Setting either thumbnail color opti
 Clone with submodules:
 
 ```bash
-git clone --recurse-submodules https://github.com/caspervg/sc4-advanced-plop
-cd sc4-advanced-plop
+git clone --recurse-submodules https://github.com/caspervg/sc4-plop-and-paint
+cd sc4-plop-and-paint
 ```
 
 **DLL (32-bit, Windows only - required for SC4):**
