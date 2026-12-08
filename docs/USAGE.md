@@ -16,14 +16,16 @@ The main window can be closed either with the same toggle shortcut or with the w
 
 ## The main window
 
-The window has six tabs:
+The window has eight tabs:
 
 - `Buildings & Lots`: browse buildings and plop lots
+- `Networks`: drag NAM override networks and place the puzzle pieces of the game's network menus
 - `Props`: browse props, paint a single prop, and remove placed props
 - `Prop Families`: manage built-in and custom prop families, then paint with a weighted random palette
 - `Flora`: browse individual flora items and paint one flora type at a time
 - `Flora Collections`: paint flora families and multi-stage chains built from the loaded flora data
-- `Terrain Paint`: paint areas, lines, brush strokes and road markings on the terrain, and stamp texture decals
+- `Terrain Paint`: paint areas, lines, brush strokes and road markings on the terrain
+- `Decals`: stamp single texture decals on terrain and lot surfaces
 
 ![Main window](images/main-window-cropped.jpg)
 
@@ -71,6 +73,17 @@ Lot actions:
 ![Buildings & Lots tab](images/building-lots-cropped.jpg)
 
 The lot browser with filters, building results, and the selected building's lot list.
+
+## Networks
+
+This tab shows the network items of the Network Addon Mod in two views. The search and filters apply to both.
+
+- `Drag networks`: the base networks, then a tile for each override network. Click a network to start the game's drag tool for its base network. The NAM DLL turns each drag into the override network, so you need no starter piece. This needs a NAM DLL that can drag override networks. Base networks work without it
+- `Place pieces`: every puzzle piece of the game's network menus. The menu buttons are on the left, their pieces on the right. Click a piece to place it. `Home` and `End` in the city turn the piece, and the tab follows
+- Right-click a network or a piece to star it. `Favorites only` shows the starred ones
+- `Network eraser` erases one tile of a draggable or FLEX network. `Stop` ends the network tool. What you built stays in the city
+
+The tab reads `networks.cbor`. If it is empty, run the cache builder again with the Network Addon Mod in your Plugins folder.
 
 ## Props
 
@@ -225,7 +238,6 @@ Tools (pick one to start, `Stop` or Esc to end):
   - `Text`: type the text, click where it starts, then click which way it runs.
 - `Erase`: rub out painted ground with a brush, or click an outline and press Enter.
 - `Select`: click painted ground to select it (Ctrl+click adds to the selection), drag to move it, Delete to remove it. Shift+drag moves its texture instead of the shape. With one area, line or marking selected, its points show: drag a point to move it, Ctrl+click its path to add a point, Alt+click a point to remove it.
-- `Stamp`: the texture decal painter described below.
 
 `Draw` chooses straight lines between clicks, a smooth curve through them, freehand drawing (drag), or the `Pen`. With the pen, a click makes a corner, and if you hold the button and drag you pull out handles that bend the line. Hold `Shift` to turn a handle in 15 degree steps. Hold `Alt` while you drag to bend only the side that comes next, for a sharp change of direction at a curved point. Press on the last point and drag to change its curve. A ring shows on the first point when a click closes the shape. With `Select`, drag a handle to change its curve, and `Alt`+drag a handle to bend only that side. Drag it back onto the point to remove that side. `Join handles` makes a smooth curve again. Click a point, then use `Make curve` or `Make corner`, or `This corner` to round only that corner. Backspace removes the last point, Esc cancels the shape, and a second Esc stops the tool. Right-drag pans the camera, even halfway through a shape. The grid works as in the other painters: G shows it, Shift+S snaps points to it, Ctrl+[ and Ctrl+] change its step.
 
@@ -237,7 +249,7 @@ Tools (pick one to start, `Stop` or Esc to end):
 - A mix shows as a row of tiles with the share of each. Click a tile to change its share or remove it. With soft patches, `Make base` chooses the texture that covers the shape.
 - `Color`, or `Texture`: pick ground textures from the library below it.
   - Click a texture to paint with it. Ctrl+click adds it to a mix, or takes it out again. In a mix, each 16 m square of ground takes one of the textures, by its share, for natural variation.
-  - Right-click a texture to make it a favorite; `Favorites only` shows just those. They are the same favorites as in `Stamp`.
+  - Right-click a texture to make it a favorite; `Favorites only` shows just those. They are the same favorites as in `Decals`.
   - `Pack` shows the textures of one pack. With `All packs`, a pack's textures sit together. The search finds textures by the name of the file they first shipped in, their pack, or their instance ID. Pack and file names come from the [SC4 Prop Texture Catalog](https://github.com/noah-severyn/SC4PropTextureCatalog), through `packs.cbor`. Without that file, the search goes by instance ID only.
   - The textures you used last are at the top.
 - `Texture size` and `Texture turn` scale and turn the texture. `Texture shift` moves it, to line it up with a kerb or a lot; Shift+drag in `Select` does the same in the city.
@@ -275,9 +287,9 @@ Shortcuts, by key and with a mouse that has a middle and back/forward buttons:
 | Snap to paint on or off | M | |
 | 15° steps from the last point | Hold Shift | |
 
-### Stamp
+## Decals
 
-Stamp paints single texture decals on terrain and lot surfaces. Its search and pack list stay the same when you change between `Stamp decals` and the other Terrain Paint tools.
+This tab stamps single texture decals on terrain and lot surfaces.
 
 Filters:
 
