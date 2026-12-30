@@ -4,15 +4,12 @@ on:
   push:
     branches:
       - "**"
-    tags:
-      - "v*"
   pull_request:
   workflow_dispatch:
 
 env:
   DLL_ARTIFACT_NAME: SC4PlopAndPaint-dll-${{ github.sha }}
   CLI_ARTIFACT_NAME: SC4PlopAndPaint-cli-${{ github.sha }}
-  CLI_LINUX_ARTIFACT_NAME: SC4PlopAndPaint-cli-linux-${{ github.sha }}
 
 permissions:
   contents: read
@@ -165,119 +162,7 @@ jobs:
           path: staging-cli/
 
   build-cli-linux:
-    runs-on: ubuntu-24.04
-    # manylinux_2_28 (AlmaLinux 8: glibc 2.28, GCC 14) keeps the binary runnable on older distributions.
-    container: quay.io/pypa/manylinux_2_28_x86_64
-    defaults:
-      run:
-        shell: bash
-
-    steps:
-      - name: Install build dependencies
-        run: |
-          # Full perl (all core modules, e.g. IPC::Cmd, Time::Piece) is needed by openssl's Configure (pulled in via curl).
-          dnf install -y libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel \
-            mesa-libGL-devel mesa-libGLU-devel zip unzip perl
-          pipx install ninja
-          # The workspace is owned by the runner user, not the container's root user.
-          git config --global --add safe.directory '*'
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Restore vcpkg binary cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .vcpkg-archives
-          key: vcpkg-x64-linux-${{ github.run_id }}
-          restore-keys: vcpkg-x64-linux-
-
-      - name: Fetch full vcpkg history
-        run: |
-          if [ "$(git -C vendor/vcpkg rev-parse --is-shallow-repository)" = "true" ]; then
-            git -C vendor/vcpkg fetch --unshallow
-          fi
-
-      - name: Bootstrap vcpkg
-        run: |
-          ./vendor/vcpkg/bootstrap-vcpkg.sh -disableMetrics
-          echo "VCPKG_ROOT=$GITHUB_WORKSPACE/vendor/vcpkg" >> "$GITHUB_ENV"
-          mkdir -p .vcpkg-archives
-          echo "VCPKG_BINARY_SOURCES=clear;files,$GITHUB_WORKSPACE/.vcpkg-archives,readwrite" >> "$GITHUB_ENV"
-
-      - name: Install vcpkg dependencies
-        run: ./vendor/vcpkg/vcpkg install --triplet x64-linux
-
-      - name: Build CLI
-        run: |
-          cmake --preset linux-x64-release
-          cmake --build --preset linux-x64-release-build --target SC4PlopAndPaintCli --parallel
-
-      - name: Check binary portability
-        run: |
-          cli=cmake-build-release-linux/src/app/SC4PlopAndPaintCli
-          ldd "$cli"
-          newest_glibc=$(objdump -T "$cli" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
-          echo "Newest required glibc symbol version: $newest_glibc"
-          if [ "$(printf '%s\n' "$newest_glibc" GLIBC_2.28 | sort -V | tail -1)" != "GLIBC_2.28" ]; then
-            echo "The cache builder requires a glibc newer than 2.28"
-            exit 1
-          fi
-          if objdump -T "$cli" | grep -q 'GLIBCXX_'; then
-            echo "The cache builder links libstdc++ dynamically; expected it to be static"
-            exit 1
-          fi
-
-      - name: Assemble package
-        run: |
-          pkg=staging-cli-linux/SC4PlopAndPaintCacheBuilder
-          mkdir -p "$pkg"
-          install -m 755 cmake-build-release-linux/src/app/SC4PlopAndPaintCli "$pkg/SC4PlopAndPaintCacheBuilder"
-          install -m 755 dist/linux/rebuild-cache.sh "$pkg/rebuild-cache.sh"
-          cp vendor/sc4-properties/new_properties.xml "$pkg/PropertyMapper.xml"
-          cp dist/linux/README.txt LICENSE.txt dist/THIRD_PARTY_NOTICES.txt "$pkg/"
-
-      - name: Smoke test packaged CLI
-        run: |
-          cli="$GITHUB_WORKSPACE/staging-cli-linux/SC4PlopAndPaintCacheBuilder/SC4PlopAndPaintCacheBuilder"
-          "$cli" --version
-
-          # Fake Wine prefix with lowercase folder names; run from another directory so
-          # PropertyMapper.xml has to be found next to the executable.
-          prefix=$(mktemp -d)
-          game="$prefix/drive_c/Program Files (x86)/SimCity 4 Deluxe Edition"
-          mkdir -p "$game/apps" "$prefix/drive_c/users/steamuser/Documents/SimCity 4/Plugins"
-          touch "$game/apps/simcity 4.exe"
-          cd "$(mktemp -d)"
-          "$cli" --scan --wine-prefix "$prefix" | tee scan.log
-          grep -F "Game Root: $game" scan.log
-          grep -F "User Plugins: $prefix/drive_c/users/steamuser/Documents/SimCity 4/Plugins" scan.log
-          grep -F "Loaded property mapper from" scan.log
-
-      - name: Generate SBOM for Linux Cache Builder (SPDX)
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          file: staging-cli-linux/SC4PlopAndPaintCacheBuilder/SC4PlopAndPaintCacheBuilder
-          format: spdx-json
-          output-file: staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux.spdx.json
-          upload-artifact: false
-
-      - name: Create archive
-        run: |
-          # Archived here so the executable bits survive the artifact upload.
-          tar -C staging-cli-linux -czf staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux-x64.tar.gz SC4PlopAndPaintCacheBuilder
-
-      - name: Upload Linux CLI artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ env.CLI_LINUX_ARTIFACT_NAME }}
-          compression-level: 0
-          path: |
-            staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux-x64.tar.gz
-            staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux.spdx.json
+    uses: ./.github/workflows/linux.yml
 
   package-installer:
     needs: [build-dll, build-cli]
@@ -303,189 +188,19 @@ jobs:
           name: ${{ env.CLI_ARTIFACT_NAME }}
           path: artifacts/cli
 
-      - name: Assemble package
-        shell: bash
+      - name: Build installer
+        shell: pwsh
         run: |
-          mkdir -p dist-package
-
-          cp artifacts/dll/SC4PlopAndPaint.dll dist-package/SC4PlopAndPaint.dll
-          cp artifacts/dll/SC4PlopAndPaint.spdx.json dist-package/SC4PlopAndPaint.spdx.json
-          cp artifacts/cli/SC4PlopAndPaintCli.exe dist-package/_SC4PlopAndPaintCacheBuilder.exe
-          cp artifacts/cli/SC4PlopAndPaintCacheBuilder.spdx.json dist-package/SC4PlopAndPaintCacheBuilder.spdx.json
-
-          cp dist/README.txt dist-package/
-          cp dist/RUN_CACHE_BUILDER.cmd dist-package/
-          cp LICENSE.txt dist-package/
-          cp dist/THIRD_PARTY_NOTICES.txt dist-package/
-          cp dist/SC4PlopAndPaintInstaller.nsi dist-package/
-          cp dist/SC4PlopAndPaint.ini dist-package/
-          cp dist/SC4PlopAndPaint.dat dist-package/
-          [ -f vendor/sc4-properties/new_properties.xml ] && cp vendor/sc4-properties/new_properties.xml dist-package/PropertyMapper.xml
-
-          echo "Package contents:"
-          find dist-package -type f | sort
+          New-Item -ItemType Directory -Force -Path dist-package | Out-Null
+          Copy-Item artifacts/dll/*, artifacts/cli/*, dist/README.txt, dist/RUN_CACHE_BUILDER.cmd, LICENSE.txt, dist/THIRD_PARTY_NOTICES.txt -Destination dist-package
+          ./tools/build-installer.ps1 -Version '${{ github.sha }}'.Substring(0, 7) -Dll artifacts/dll/SC4PlopAndPaint.dll -CacheBuilder artifacts/cli/SC4PlopAndPaintCli.exe -Out dist-package
 
       - name: Set artifact name
         shell: bash
         run: echo "INSTALLER_ARTIFACT_NAME=SC4PlopAndPaint-$(echo '${{ github.ref_name }}' | tr '/' '-')" >> $GITHUB_ENV
-
-      - name: Install NSIS
-        run: choco install nsis -y
-
-      - name: Build installer
-        shell: powershell
-        run: |
-          $rootDir = "${{ github.workspace }}"
-          $refName = "${{ github.ref_name }}"
-          $version = if ($refName -match '^v(.+)') { $Matches[1] } else { "${{ github.sha }}".Substring(0, 7) }
-          $minRenderServicesVersionPath = Join-Path $rootDir "dist\MIN_SC4_RENDER_SERVICES.txt"
-          $minRenderServicesVersion = (Get-Content -Path $minRenderServicesVersionPath -Raw).Trim()
-          if ($minRenderServicesVersion -notmatch '^v?(\d+)\.(\d+)\.(\d+)$') {
-            throw "Invalid SC4 Render Services minimum version in ${minRenderServicesVersionPath}: '$minRenderServicesVersion'"
-          }
-          $minRenderServicesMajor = $Matches[1]
-          $minRenderServicesMinor = $Matches[2]
-          $minRenderServicesBuild = $Matches[3]
-          Write-Host "Building installer for version: $version"
-          Write-Host "Minimum SC4 Render Services version: $minRenderServicesMajor.$minRenderServicesMinor.$minRenderServicesBuild"
-          Set-Location dist-package
-          & "C:\Program Files (x86)\NSIS\makensis.exe" `
-            /DAPP_VERSION=$version `
-            /DMIN_RENDER_SERVICES_VERSION_MAJOR=$minRenderServicesMajor `
-            /DMIN_RENDER_SERVICES_VERSION_MINOR=$minRenderServicesMinor `
-            /DMIN_RENDER_SERVICES_VERSION_BUILD=$minRenderServicesBuild `
-            SC4PlopAndPaintInstaller.nsi
-          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
-          Write-Host "Installer contents:"
-          Get-ChildItem -Filter "*.exe" | Select-Object Name, Length
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.INSTALLER_ARTIFACT_NAME }}
           compression-level: 0
           path: dist-package/
-
-  validate-tag:
-    name: Validate Release Tag
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Validate version tag
-        env:
-          TAG_NAME: ${{ github.ref_name }}
-        run: |
-          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "Release tags must match vMAJOR.MINOR.PATCH[-PRERELEASE], for example v1.0.0 or v1.0.0-rc.1. Got: $TAG_NAME"
-            exit 1
-          fi
-
-  release:
-    needs: [package-installer, build-cli-linux, validate-tag]
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
-
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: SC4PlopAndPaint-${{ github.ref_name }}
-          path: dist-package
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ env.CLI_LINUX_ARTIFACT_NAME }}
-          path: dist-linux
-
-      - name: Name Linux cache builder archive
-        run: |
-          mv dist-linux/SC4PlopAndPaintCacheBuilder-linux-x64.tar.gz \
-            "dist-linux/SC4PlopAndPaintCacheBuilder-${{ github.ref_name }}-linux-x64.tar.gz"
-
-      - name: Create release zip
-        run: |
-          VERSION=${{ github.ref_name }}
-          zip -j SC4PlopAndPaint-${VERSION}.zip \
-            dist-package/SC4PlopAndPaint-*.exe \
-            dist-package/README.txt \
-            dist-package/LICENSE.txt \
-            dist-package/THIRD_PARTY_NOTICES.txt \
-            dist-package/SC4PlopAndPaint.spdx.json \
-            dist-package/SC4PlopAndPaintCacheBuilder.spdx.json
-
-      # Build provenance: proves that this workflow built these files from this commit. Check a download
-      # with `gh attestation verify <file> --repo ${{ github.repository }}`.
-      - name: Attest build provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            SC4PlopAndPaint-${{ github.ref_name }}.zip
-            dist-linux/SC4PlopAndPaintCacheBuilder-${{ github.ref_name }}-linux-x64.tar.gz
-            dist-package/SC4PlopAndPaint-*.exe
-            dist-package/SC4PlopAndPaint.dll
-            dist-package/_SC4PlopAndPaintCacheBuilder.exe
-
-      # Each SBOM is linked to the files it describes.
-      - name: Attest DLL SBOM
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            SC4PlopAndPaint-${{ github.ref_name }}.zip
-            dist-package/SC4PlopAndPaint-*.exe
-            dist-package/SC4PlopAndPaint.dll
-          sbom-path: dist-package/SC4PlopAndPaint.spdx.json
-
-      - name: Attest Cache Builder SBOM
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: dist-package/_SC4PlopAndPaintCacheBuilder.exe
-          sbom-path: dist-package/SC4PlopAndPaintCacheBuilder.spdx.json
-
-      - name: Attest Linux Cache Builder SBOM
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: dist-linux/SC4PlopAndPaintCacheBuilder-${{ github.ref_name }}-linux-x64.tar.gz
-          sbom-path: dist-linux/SC4PlopAndPaintCacheBuilder-linux.spdx.json
-
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          files: |
-            SC4PlopAndPaint-${{ github.ref_name }}.zip
-            dist-linux/SC4PlopAndPaintCacheBuilder-${{ github.ref_name }}-linux-x64.tar.gz
-            dist-package/SC4PlopAndPaint.spdx.json
-            dist-package/SC4PlopAndPaintCacheBuilder.spdx.json
-            dist-linux/SC4PlopAndPaintCacheBuilder-linux.spdx.json
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          # The action publishes prereleases before uploading assets, which immutable releases reject.
-          # Keep them as drafts and publish below once the assets are in.
-          draft: ${{ contains(github.ref_name, '-') }}
-
-      - name: Publish prerelease
-        if: contains(github.ref_name, '-')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false
-
-  # Points the sc4pac package at the new release on a branch of caspervg/simtropolis-channel, and
-  # links to a prefilled pull request in the job summary.
-  sc4pac:
-    needs: release
-    if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    environment: sc4pac
-    concurrency: sc4pac-caspervg-sc4-plop-and-paint
-    steps:
-      - uses: caspervg/sc4pac-release-action@af95bc5692cab0a3b32e50aac5b82eb8249ffca9 # v1.0.0
-        with:
-          channel: sebamarynissen/simtropolis-channel
-          asset-id: caspervg-sc4-plop-and-paint
-          asset-name: SC4PlopAndPaint-${{ github.ref_name }}.zip
-          token: ${{ secrets.SC4PAC_FORK_TOKEN }}

@@ -23,6 +23,12 @@
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SC4PlopAndPaint"
 !define APP_REG_KEY "Software\SC4PlopAndPaint"
 
+; ssign is on PATH and logged in while a release is signed.
+!ifdef SIGN
+  !finalize 'ssign -n "${APP_NAME}" "%1"' = 0
+  !uninstfinalize 'ssign -n "${APP_NAME}" "%1"' = 0
+!endif
+
 Name "${APP_NAME} ${APP_VERSION}"
 OutFile "SC4PlopAndPaint-${APP_VERSION}-Setup.exe"
 Unicode True
@@ -570,7 +576,7 @@ Section "Install"
   SetOutPath "$SC4ToolsDir"
   File "PropertyMapper.xml"
   File "_SC4PlopAndPaintCacheBuilder.exe"
-  File "..\LICENSE.txt"
+  File "LICENSE.txt"
   File "THIRD_PARTY_NOTICES.txt"
 
   WriteUninstaller "$SC4ToolsDir\Uninstall-SC4PlopAndPaint.exe"
