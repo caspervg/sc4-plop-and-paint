@@ -13,7 +13,7 @@ struct TextureKindFilter {
 
     [[nodiscard]] bool Active() const { return !(base && overlay && sidewalk); }
 
-    // Textures not sorted yet only show while both are ticked.
+    // Textures not sorted yet only show while Base and Overlay are both ticked.
     [[nodiscard]] bool Allows(const DecalRepository& decals, const uint32_t instanceId) const {
         if (!Active()) {
             return true;
@@ -27,7 +27,7 @@ struct TextureKindFilter {
         case decals::TextureKind::Sidewalk:
             return sidewalk;
         default:
-            return false;
+            return base && overlay;
         }
     }
 
