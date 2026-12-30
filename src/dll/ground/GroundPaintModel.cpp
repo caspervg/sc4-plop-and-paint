@@ -216,7 +216,8 @@ namespace Ground {
         }
         if (a.shape.kind == ShapeKind::Line &&
             (a.look.featherMeters != b.look.featherMeters || a.look.followPath != b.look.followPath ||
-             a.look.textures.empty() != b.look.textures.empty() || a.look.textureSizeMeters != b.look.textureSizeMeters)) {
+             a.look.textures.empty() != b.look.textures.empty() || a.look.textureSizeMeters != b.look.textureSizeMeters ||
+             (FollowsLine(a) && a.look.textureRotationDegrees != b.look.textureRotationDegrees))) {
             return false;
         }
         if (UsesPatches(a.look) || UsesPatches(b.look)) {
