@@ -1586,8 +1586,12 @@ ImU32 SC4PlopAndPaintDirector::GetThumbnailBorderColor() const noexcept {
 }
 
 void SC4PlopAndPaintDirector::ProcessPendingToolActions_() {
-    // Plain drags come back as soon as the player leaves the network tool.
-    if (networkToolControl_ && (!pView3D_ || pView3D_->GetCurrentViewInputControl() != networkToolControl_)) {
+    // Plain drags come back as soon as the player leaves the network tool. The game's camera pan covers the
+    // tool while a mouse button is down, so wait until all buttons are up.
+    const bool buttonHeld = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
+                              GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
+    if (networkToolControl_ && !buttonHeld &&
+        (!pView3D_ || pView3D_->GetCurrentViewInputControl() != networkToolControl_)) {
         ForgetNetworkTool_();
     }
     if (propStripperControl_) {
