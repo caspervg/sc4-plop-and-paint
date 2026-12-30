@@ -553,7 +553,9 @@ void GroundPanelTab::FinishTexturePick_() {
     };
     if (picked && pickForSelection_) {
         Document* const document = director_->GetGroundDocument();
-        if (document && editingId_ != 0 && document->Find(editingId_)) {
+        if (const auto* const current = document && editingId_ != 0 ? document->Find(editingId_) : nullptr) {
+            // Undo and the layer list may have changed it since.
+            editing_ = *current;
             use(editing_.look, selectionLook_);
             document->Update({editing_});
         }
