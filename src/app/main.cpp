@@ -1236,6 +1236,14 @@ int main(int argc, char* argv[]) {
         LogPluginConfiguration(*logger, resolved);
         logger->info("Use --scan to scan and extract exemplars");
 
+        if (argc == 1 && OwnsConsole()) {
+            std::cout << "\nThis program builds the cache of SC4 Plop and Paint, but it did nothing now.\n"
+                         "To build the cache, run Rebuild-Cache.cmd in Documents\\SimCity 4\\SC4PlopAndPaint.\n"
+                         "The installer puts it there.\n\n"
+                         "Press Enter to close this window."
+                      << std::flush;
+            std::cin.get();
+        }
         return 0;
     }
     catch (const std::exception& error) {
