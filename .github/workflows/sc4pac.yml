@@ -18,7 +18,7 @@ jobs:
     environment: sc4pac
     concurrency: sc4pac-caspervg-sc4-plop-and-paint
     steps:
-      - uses: caspervg/sc4pac-release-action@cfe7e6f3f135fc594a6ed6fc034e4c47ebef9690 # main
+      - uses: caspervg/sc4pac-release-action@cfe7e6f3f135fc594a6ed6fc034e4c47ebef9690 # v1.2.0
         with:
           channel: sebamarynissen/simtropolis-channel
           asset-id: caspervg-sc4-plop-and-paint
