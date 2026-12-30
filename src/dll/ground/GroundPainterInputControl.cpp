@@ -397,7 +397,10 @@ bool GroundPainterInputControl::OnMouseDownL(const int32_t x, const int32_t z, c
         return false;
     }
     if (IsMiddle_()) {
-        return true;
+        if (KeyHeld(VK_MBUTTON)) {
+            return true;
+        }
+        OnMouseUpM(x, z, modifiers);  // its release went elsewhere
     }
     if (gesture_ != Gesture::None) {
         OnMouseUpL(x, z, modifiers);  // its release went elsewhere, such as to the panel
@@ -408,6 +411,9 @@ bool GroundPainterInputControl::OnMouseDownL(const int32_t x, const int32_t z, c
         if (KeyHeld(VK_SHIFT) && StartTextureDrag_()) {
             return true;
         }
+        penPressX_ = x;
+        penPressZ_ = z;
+        moveOnDrag_ = false;
         if (StartPointEdit_(add, KeyHeld(VK_MENU))) {
             RefreshPreview_();
             return true;
@@ -551,6 +557,17 @@ bool GroundPainterInputControl::OnMouseMove(const int32_t x, const int32_t z, co
             }
         }
     }
+    else if (Is_(Gesture::MovePoint) && moveOnDrag_) {
+        if (std::hypot(static_cast<float>(x - penPressX_), static_cast<float>(z - penPressZ_)) >= kPenDragPixels) {
+            // Drop the new point and move the line as it was.
+            moveOnDrag_ = false;
+            if (const PaintObject* const object = document_->Find(pointEdit_.id)) {
+                document_->ShowChanged(*object);
+            }
+            pickedObject_ = 0;
+            gesture_ = Gesture::MoveSelection;
+        }
+    }
     else if (Is_(Gesture::MovePoint)) {
         ShapeOf(pointEdit_, editShape_).points[editPoint_] = cursor_;
     }
@@ -607,6 +624,10 @@ bool GroundPainterInputControl::OnKeyDown(const int32_t vkCode, const uint32_t m
         return false;
     }
     const bool ctrl = (modifiers & MOD_CONTROL) != 0 || KeyHeld(VK_CONTROL);
+    // The release writes the dragged copy back, which would undo these.
+    if (EditingPoints_() && (vkCode == VK_DELETE || (ctrl && (vkCode == 'Z' || vkCode == 'Y')))) {
+        return true;
+    }
 
     switch (vkCode) {
     case VK_ESCAPE:
@@ -1164,6 +1185,8 @@ bool GroundPainterInputControl::StartPointEdit_(const bool insert, const bool re
         if (const auto spot = InsertSpot_(*object)) {
             nearest = std::pair{spot->shape, spot->index};
             InsertShapePoint(ShapeOf(pointEdit_, spot->shape), spot->index, spot->at);
+            moveOnDrag_ = !insert && object->shape.kind == ShapeKind::Line && spot->shape < 0;
+            dragStart_ = cursor_;
         }
     }
     if (!nearest) {

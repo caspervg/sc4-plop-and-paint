@@ -9,7 +9,7 @@ The installer, the DLL and the Windows cache builder are signed with a Certum co
 Properties window in Windows shows the signer as "Open Source Developer Casper Van Gheluwe".
 
 Installation instructions:
-- Install SC4RenderServices v0.9.2 or newer first so SC4RenderServices.dll is already present in your Plugins folder.
+- Install SC4RenderServices v0.10.2 or newer first so SC4RenderServices.dll is already present in your Plugins folder.
 - SC4 Plop and Paint works with the game's built-in DirectX driver, SCD3D11 and scvk.
 - SC4RenderServices project page: https://github.com/caspervg/sc4-render-services
 - SC4RenderServices download page: https://community.simtropolis.com/files/file/37372-sc4-render-services/

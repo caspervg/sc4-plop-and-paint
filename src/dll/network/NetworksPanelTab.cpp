@@ -1004,7 +1004,7 @@ void NetworksPanelTab::RenderButtonList_(const std::vector<size_t>& buttons,
                     ImGui::SetNextItemOpen(true);
                     openSelectedMenu_ = false;
                 }
-                open = ImGui::CollapsingHeader((heading + "##menu").c_str());
+                open = ImGui::CollapsingHeader((heading + "##menu" + std::to_string(buttons[i])).c_str());
             }
             else {
                 ImGui::SeparatorText(heading.c_str());

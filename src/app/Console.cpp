@@ -10,3 +10,12 @@ void UseUtf8Console() {
     SetConsoleOutputCP(CP_UTF8);
 #endif
 }
+
+bool OwnsConsole() {
+#ifdef _WIN32
+    DWORD processes[2];
+    return GetConsoleProcessList(processes, 2) == 1;
+#else
+    return false;
+#endif
+}

@@ -121,6 +121,7 @@ namespace Ground {
             Area area;
             Bounds bounds;
             std::vector<Area> patches;
+            bool uvMapped = false;
         };
 
         void Commit_(std::vector<PaintObject> before, std::vector<PaintObject> after);

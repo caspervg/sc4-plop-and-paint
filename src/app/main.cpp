@@ -511,7 +511,16 @@ namespace {
 
             // The override networks of the NAM. This comes first: RUL2 is some 50 MB, and after the exemplar
             // scan the 32-bit address space has no room for it. Their pictures are rendered after the scan.
-            NetworksCache networksCache = NetworkDiscovery::Discover(indexService);
+            NetworksCache networksCache;
+            bool networksRead = false;
+            try {
+                networksCache = NetworkDiscovery::Discover(indexService);
+                networksRead = true;
+            }
+            catch (const std::exception& error) {
+                logger.error("The Networks tab stays as it was, because a network rule file could not be read. "
+                             "Check your network mods. ({})", error.what());
+            }
 
             // Use the index service to get exemplars and cohorts across all files.
             logger.info("Processing exemplar/cohort records using type index...");
@@ -1074,6 +1083,11 @@ namespace {
                                       std::move(networkThumbnails), "network", networkThumbnailSize);
                 }
             }
+            else if (networksRead) {
+                std::error_code ignored;
+                std::filesystem::remove(config.userPluginsRoot / "networks.cbor", ignored);
+                std::filesystem::remove(config.userPluginsRoot / "network_thumbnails.bin", ignored);
+            }
 
             // Shutdown the indexing service
             indexService.shutdown();
@@ -1222,6 +1236,14 @@ int main(int argc, char* argv[]) {
         LogPluginConfiguration(*logger, resolved);
         logger->info("Use --scan to scan and extract exemplars");
 
+        if (argc == 1 && OwnsConsole()) {
+            std::cout << "\nThis program builds the cache of SC4 Plop and Paint, but it did nothing now.\n"
+                         "To build the cache, run Rebuild-Cache.cmd in Documents\\SimCity 4\\SC4PlopAndPaint.\n"
+                         "The installer puts it there.\n\n"
+                         "Press Enter to close this window."
+                      << std::flush;
+            std::cin.get();
+        }
         return 0;
     }
     catch (const std::exception& error) {

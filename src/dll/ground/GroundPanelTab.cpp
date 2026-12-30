@@ -553,7 +553,9 @@ void GroundPanelTab::FinishTexturePick_() {
     };
     if (picked && pickForSelection_) {
         Document* const document = director_->GetGroundDocument();
-        if (document && editingId_ != 0 && document->Find(editingId_)) {
+        if (const auto* const current = document && editingId_ != 0 ? document->Find(editingId_) : nullptr) {
+            // Undo and the layer list may have changed it since.
+            editing_ = *current;
             use(editing_.look, selectionLook_);
             document->Update({editing_});
         }
@@ -609,7 +611,7 @@ void GroundPanelTab::OnRender() {
     RenderToolbar_(document);
     ImGui::PopID();
     if (!director_->IsGroundPaintAvailable() || !document) {
-        ImGui::TextWrapped("Ground painting needs SC4RenderServices with terrain paint and "
+        ImGui::TextWrapped("Ground painting needs SC4RenderServices 0.10.2 or newer, and "
                            "EnableCustomTerrainDecalRenderer=true in SC4RenderServices.ini.");
         return;
     }
@@ -1262,11 +1264,14 @@ void GroundPanelTab::RenderPalettes_(Look& look, float& wear, float* roughness, 
     // At most two rows of tiles, which scroll: a big palette does not push the rest down.
     const ImGuiStyle& tileStyle = ImGui::GetStyle();
     const float tileHeight = kPaletteTileSize + tileStyle.FramePadding.y * 2.0f + tileStyle.ItemSpacing.y;
-    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, tileHeight * 2.0f));
     const bool hasTiles = !palette.colours.empty() || !palette.textures.empty();
     char tilesLabel[48];
     std::snprintf(tilesLabel, sizeof(tilesLabel), "In this preset (%zu)###presetTiles", palette.colours.size() + palette.textures.size());
     const bool showTiles = hasTiles && ImGui::TreeNode(tilesLabel);
+    if (showTiles) {
+        // Only now: an unused limit would go to the next window.
+        ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, tileHeight * 2.0f));
+    }
     const bool tilesOpen = showTiles && ImGui::BeginChild("##paletteTiles", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
 
     // Tiles on one line until they reach the side of the panel.

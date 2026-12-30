@@ -273,12 +273,18 @@ bool SC4PlopAndPaintDirector::PostAppInit() {
         groundDocument_ = std::make_unique<Ground::GroundPaintDocument>(Ground::kWhiteTextureInstance);
         if (terrainDecalService_ &&
             terrainDecalService_->QueryInterface(GZIID_cIGZTerrainPaintService,
-                                                 reinterpret_cast<void**>(&terrainPaintService_))) {
+                                                 reinterpret_cast<void**>(&terrainPaintService_)) &&
+            // An older service reads our larger style wrongly.
+            terrainPaintService_->GetStyleSize() < sizeof(TerrainPaintStyle)) {
+            terrainPaintService_->Release();
+            terrainPaintService_ = nullptr;
+        }
+        if (terrainPaintService_) {
             groundDocument_->SetPaintService(terrainPaintService_);
             LOG_INFO("Acquired terrain paint service");
         }
         else {
-            LOG_WARN("Terrain paint not available (SC4RenderServices too old?) — ground painting disabled");
+            LOG_WARN("Ground painting is off. Update SC4 Render Services to 0.10.2 or newer.");
         }
 
         lotRepository_->Load();
@@ -606,6 +612,11 @@ bool SC4PlopAndPaintDirector::CanDragOverrideNetworks() { return GetOverrideNetw
 // makes its tool for that item the current one.
 bool SC4PlopAndPaintDirector::StartNetworkTool_(const uint32_t catalogItem) {
     if (!pView3D_) {
+        return false;
+    }
+    // The game's tool takes over from ours.
+    if (!PrepareForExclusiveActivation_(false, false, false, false, false, false, false)) {
+        LOG_INFO("Blocked the network tool while another tool still has a sketch in progress");
         return false;
     }
     ForgetNetworkTool_();
@@ -1586,8 +1597,12 @@ ImU32 SC4PlopAndPaintDirector::GetThumbnailBorderColor() const noexcept {
 }
 
 void SC4PlopAndPaintDirector::ProcessPendingToolActions_() {
-    // Plain drags come back as soon as the player leaves the network tool.
-    if (networkToolControl_ && (!pView3D_ || pView3D_->GetCurrentViewInputControl() != networkToolControl_)) {
+    // Plain drags come back as soon as the player leaves the network tool. The game's camera pan covers the
+    // tool while a mouse button is down, so wait until all buttons are up.
+    const bool buttonHeld = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
+                              GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
+    if (networkToolControl_ && !buttonHeld &&
+        (!pView3D_ || pView3D_->GetCurrentViewInputControl() != networkToolControl_)) {
         ForgetNetworkTool_();
     }
     if (propStripperControl_) {
@@ -2094,7 +2109,7 @@ bool SC4PlopAndPaintDirector::IsGroundPainting() const {
 
 bool SC4PlopAndPaintDirector::IsAnyToolActive() const {
     return propPainting_ || floraPainting_ || floraStripping_ || decalPainting_ || decalStripping_ || propStripping_ ||
-           groundPainting_ || scenePicking_;
+           groundPainting_ || scenePicking_ || networkToolControl_ != nullptr;
 }
 
 Ground::GroundPaintDocument* SC4PlopAndPaintDirector::GetGroundDocument() const {

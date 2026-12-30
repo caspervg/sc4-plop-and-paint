@@ -542,7 +542,7 @@ void DecalPanelTab::RefreshShown_() {
     if (!shownDirty_ && appliedSearch_ == searchBuf_ && appliedFavoritesOnly_ == favoritesOnly_ &&
         appliedFavoriteCount_ == favoriteCount && appliedWealth_ == wealthFilter_ &&
         appliedDilapidation_ == dilapidationFilter_ && appliedBase_ == kindFilter_.base &&
-        appliedOverlay_ == kindFilter_.overlay && appliedTotal_ == decals_->Count() &&
+        appliedOverlay_ == kindFilter_.overlay && appliedSidewalk_ == kindFilter_.sidewalk && appliedTotal_ == decals_->Count() &&
         appliedPack_ == packFilter_.Selected()) {
         return;
     }
@@ -554,6 +554,7 @@ void DecalPanelTab::RefreshShown_() {
     appliedDilapidation_ = dilapidationFilter_;
     appliedBase_ = kindFilter_.base;
     appliedOverlay_ = kindFilter_.overlay;
+    appliedSidewalk_ = kindFilter_.sidewalk;
     appliedTotal_ = decals_->Count();
     appliedPack_ = packFilter_.Selected();
     BuildFilteredIndices_(shown_);
@@ -1111,10 +1112,6 @@ void DecalPanelTab::QueuePaintForDecal_(const uint32_t instanceId) {
 
     pendingPaint_.instanceId = instanceId;
     UseLastPaintState_(instanceId);
-    pendingPaint_.settings.frameCount = decals::CountDecalFrames(pRM_, instanceId);
-    if (pendingPaint_.settings.stateTemplate.frame >= pendingPaint_.settings.frameCount) {
-        pendingPaint_.settings.stateTemplate.frame = 0;
-    }
     frameTextures_.clear();
     pendingPaint_.open = true;
 }
@@ -1124,6 +1121,10 @@ void DecalPanelTab::UseLastPaintState_(const uint32_t instanceId) {
         pendingPaint_.settings.stateTemplate = *last;
     }
     pendingPaint_.settings.stateTemplate.textureKey = MakeDecalTextureKey(instanceId);
+    pendingPaint_.settings.frameCount = decals::CountDecalFrames(pRM_, instanceId);
+    if (pendingPaint_.settings.stateTemplate.frame >= pendingPaint_.settings.frameCount) {
+        pendingPaint_.settings.stateTemplate.frame = 0;
+    }
 }
 
 void DecalPanelTab::StartPaintingDecal_(const uint32_t instanceId) {

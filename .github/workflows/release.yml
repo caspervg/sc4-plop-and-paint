@@ -99,6 +99,8 @@ jobs:
 
   build-linux:
     needs: check
+    permissions:
+      contents: read
     uses: ./.github/workflows/linux.yml
 
   # Adds the Linux cache builder to the draft release that the build made.

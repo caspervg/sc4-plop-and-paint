@@ -642,12 +642,15 @@ namespace Ground {
         shownStyle_.erase(object.id);
         Built& built = built_[object.id];
         Area area = BuildArea(object);
-        const bool reshapeArea = previewed || !(area == built.area);
+        // The UV map goes with the shape, and can change while the outline stays the same.
+        const bool newUv = built.uvMapped || FollowsLine(object);
+        built.uvMapped = FollowsLine(object);
+        const bool reshapeArea = previewed || newUv || !(area == built.area);
         built.area = std::move(area);
         built.bounds = Ground::BoundsOf(built.area);
         const auto areaDone = Clock::now();
         const std::vector<Area>& patches = PatchesOf_(object.id, object, built.area, kPatchCells);
-        const bool reshapePatches = previewed || !(patches == built.patches);
+        const bool reshapePatches = previewed || newUv || !(patches == built.patches);
         built.patches = patches;
         const auto patchesDone = Clock::now();
         if (!service_) {
@@ -920,9 +923,10 @@ namespace Ground {
         const std::vector<Area>& patches = built_[object.id].patches;
         const bool samePatchCount = UsesPatches(object.look) && patches.size() + 1 == object.look.textures.size();
         draft_ = true;
+        const bool newUv = FollowsLine(object) || FollowsLine(*current);
         ShowParts_(current->paintId, current->patchPaintIds, object, area,
                    samePatchCount ? patches : PatchesOf_(object.id, object, area, kPreviewPatchCells), BuildUvMap(object),
-                   current->drawOrder, current->hidden, false, !(area == AreaOf(object.id)), !samePatchCount);
+                   current->drawOrder, current->hidden, false, newUv || !(area == AreaOf(object.id)), newUv || !samePatchCount);
         draft_ = false;
     }
 

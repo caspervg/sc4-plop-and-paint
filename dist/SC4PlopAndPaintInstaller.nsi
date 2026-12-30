@@ -707,13 +707,16 @@ Section "Uninstall"
   Delete "$SC4ToolsDir\Uninstall-SC4PlopAndPaint.exe"
   RMDir "$SC4ToolsDir"
 
-  MessageBox MB_YESNO|MB_ICONQUESTION "Also remove generated cache files (lots.cbor, props.cbor, flora.cbor, and thumbnail .bin sidecars)?" IDNO +7
+  MessageBox MB_YESNO|MB_ICONQUESTION "Also remove generated cache files (lots.cbor, props.cbor, flora.cbor, and thumbnail .bin sidecars)?" IDNO +10
   Delete "$SC4PluginsDir\lots.cbor"
   Delete "$SC4PluginsDir\props.cbor"
   Delete "$SC4PluginsDir\flora.cbor"
   Delete "$SC4PluginsDir\lot_thumbnails.bin"
   Delete "$SC4PluginsDir\prop_thumbnails.bin"
   Delete "$SC4PluginsDir\flora_thumbnails.bin"
+  Delete "$SC4PluginsDir\networks.cbor"
+  Delete "$SC4PluginsDir\network_thumbnails.bin"
+  Delete "$SC4PluginsDir\SC4PlopAndPaint_scanned_files.txt"
 
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "${APP_REG_KEY}"
