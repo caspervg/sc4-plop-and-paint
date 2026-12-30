@@ -1112,10 +1112,6 @@ void DecalPanelTab::QueuePaintForDecal_(const uint32_t instanceId) {
 
     pendingPaint_.instanceId = instanceId;
     UseLastPaintState_(instanceId);
-    pendingPaint_.settings.frameCount = decals::CountDecalFrames(pRM_, instanceId);
-    if (pendingPaint_.settings.stateTemplate.frame >= pendingPaint_.settings.frameCount) {
-        pendingPaint_.settings.stateTemplate.frame = 0;
-    }
     frameTextures_.clear();
     pendingPaint_.open = true;
 }
@@ -1125,6 +1121,10 @@ void DecalPanelTab::UseLastPaintState_(const uint32_t instanceId) {
         pendingPaint_.settings.stateTemplate = *last;
     }
     pendingPaint_.settings.stateTemplate.textureKey = MakeDecalTextureKey(instanceId);
+    pendingPaint_.settings.frameCount = decals::CountDecalFrames(pRM_, instanceId);
+    if (pendingPaint_.settings.stateTemplate.frame >= pendingPaint_.settings.frameCount) {
+        pendingPaint_.settings.stateTemplate.frame = 0;
+    }
 }
 
 void DecalPanelTab::StartPaintingDecal_(const uint32_t instanceId) {
