@@ -624,6 +624,10 @@ bool GroundPainterInputControl::OnKeyDown(const int32_t vkCode, const uint32_t m
         return false;
     }
     const bool ctrl = (modifiers & MOD_CONTROL) != 0 || KeyHeld(VK_CONTROL);
+    // The release writes the dragged copy back, which would undo these.
+    if (EditingPoints_() && (vkCode == VK_DELETE || (ctrl && (vkCode == 'Z' || vkCode == 'Y')))) {
+        return true;
+    }
 
     switch (vkCode) {
     case VK_ESCAPE:
