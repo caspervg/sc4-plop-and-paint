@@ -273,12 +273,18 @@ bool SC4PlopAndPaintDirector::PostAppInit() {
         groundDocument_ = std::make_unique<Ground::GroundPaintDocument>(Ground::kWhiteTextureInstance);
         if (terrainDecalService_ &&
             terrainDecalService_->QueryInterface(GZIID_cIGZTerrainPaintService,
-                                                 reinterpret_cast<void**>(&terrainPaintService_))) {
+                                                 reinterpret_cast<void**>(&terrainPaintService_)) &&
+            // An older service reads our larger style wrongly.
+            terrainPaintService_->GetStyleSize() < sizeof(TerrainPaintStyle)) {
+            terrainPaintService_->Release();
+            terrainPaintService_ = nullptr;
+        }
+        if (terrainPaintService_) {
             groundDocument_->SetPaintService(terrainPaintService_);
             LOG_INFO("Acquired terrain paint service");
         }
         else {
-            LOG_WARN("Terrain paint not available (SC4RenderServices too old?) — ground painting disabled");
+            LOG_WARN("Ground painting is off. Update SC4 Render Services to 0.10.2 or newer.");
         }
 
         lotRepository_->Load();

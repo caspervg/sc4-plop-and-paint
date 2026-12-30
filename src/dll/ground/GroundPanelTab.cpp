@@ -611,7 +611,7 @@ void GroundPanelTab::OnRender() {
     RenderToolbar_(document);
     ImGui::PopID();
     if (!director_->IsGroundPaintAvailable() || !document) {
-        ImGui::TextWrapped("Ground painting needs SC4RenderServices with terrain paint and "
+        ImGui::TextWrapped("Ground painting needs SC4RenderServices 0.10.2 or newer, and "
                            "EnableCustomTerrainDecalRenderer=true in SC4RenderServices.ini.");
         return;
     }
