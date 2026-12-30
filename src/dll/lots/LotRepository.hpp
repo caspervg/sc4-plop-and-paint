@@ -19,11 +19,22 @@ public:
         return it != buildingsByLotId_.end() ? it->second : nullptr;
     }
 
+    [[nodiscard]] const Building* FindBuildingByInstanceId(const uint32_t instanceId) const {
+        const auto it = buildingsByInstanceId_.find(instanceId);
+        return it != buildingsByInstanceId_.end() ? it->second : nullptr;
+    }
+
+    // More than one for a family lot.
+    [[nodiscard]] size_t CountBuildingsOfLot(const uint32_t lotInstanceId) const {
+        return buildingsByLotId_.count(lotInstanceId);
+    }
+
 private:
     static std::filesystem::path GetPluginsPath_();
 
     std::vector<Building> buildings_;
     std::unordered_map<uint64_t, const Building*> buildingsById_;
-    std::unordered_map<uint32_t, const Building*> buildingsByLotId_;
+    std::unordered_multimap<uint32_t, const Building*> buildingsByLotId_;
+    std::unordered_map<uint32_t, const Building*> buildingsByInstanceId_;
     ThumbnailStore buildingThumbnails_;
 };

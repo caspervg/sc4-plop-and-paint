@@ -26,27 +26,19 @@ void LotRepository::Load() {
             buildingsById_ = std::unordered_map<uint64_t, const Building*>(buildings_.size());
             buildingsByLotId_.clear();
 
-            size_t lotCount = 0;
+            buildingsByInstanceId_.clear();
+
             std::unordered_set<uint64_t> lotKeys;
-            size_t duplicateLots = 0;
             for (const auto& b : buildings_) {
                 buildingsById_.emplace(MakeGIKey(b.groupId.value(), b.instanceId.value()), &b);
+                buildingsByInstanceId_.emplace(b.instanceId.value(), &b);
                 for (const auto& lot : b.lots) {
-                    ++lotCount;
+                    lotKeys.insert(MakeGIKey(lot.groupId.value(), lot.instanceId.value()));
                     buildingsByLotId_.emplace(lot.instanceId.value(), &b);
-                    const uint64_t key = MakeGIKey(lot.groupId.value(), lot.instanceId.value());
-                    if (!lotKeys.insert(key).second) {
-                        ++duplicateLots;
-                        LOG_WARN("Duplicate lot in CBOR: group=0x{:08X}, instance=0x{:08X}",
-                                 lot.groupId.value(), lot.instanceId.value());
-                    }
                 }
             }
 
-            LOG_INFO("Loaded {} buildings / {} lots from {}", buildings_.size(), lotCount, cborPath.string());
-            if (duplicateLots > 0) {
-                LOG_WARN("Detected {} duplicate lot IDs in CBOR", duplicateLots);
-            }
+            LOG_INFO("Loaded {} buildings / {} lots from {}", buildings_.size(), lotKeys.size(), cborPath.string());
         }
         else {
             LOG_ERROR("Failed to load lots from CBOR file: {}", result.error().what());
