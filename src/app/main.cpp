@@ -1083,6 +1083,11 @@ namespace {
                                       std::move(networkThumbnails), "network", networkThumbnailSize);
                 }
             }
+            else if (networksRead) {
+                std::error_code ignored;
+                std::filesystem::remove(config.userPluginsRoot / "networks.cbor", ignored);
+                std::filesystem::remove(config.userPluginsRoot / "network_thumbnails.bin", ignored);
+            }
 
             // Shutdown the indexing service
             indexService.shutdown();
