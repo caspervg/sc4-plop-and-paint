@@ -206,6 +206,8 @@ private:
 
     Ground::Vec2 penHandleBefore_{};
     Ground::Vec2 penInHandleBefore_{};
+    // A press on a thin line adds a point, but a drag from there moves the line.
+    bool moveOnDrag_ = false;
     int32_t penPressX_ = 0;
     int32_t penPressZ_ = 0;
     std::vector<Ground::Vec2> stroke_{};
