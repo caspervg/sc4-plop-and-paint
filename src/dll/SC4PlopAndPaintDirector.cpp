@@ -608,6 +608,11 @@ bool SC4PlopAndPaintDirector::StartNetworkTool_(const uint32_t catalogItem) {
     if (!pView3D_) {
         return false;
     }
+    // The game's tool takes over from ours.
+    if (!PrepareForExclusiveActivation_(false, false, false, false, false, false, false)) {
+        LOG_INFO("Blocked the network tool while another tool still has a sketch in progress");
+        return false;
+    }
     ForgetNetworkTool_();
     constexpr uint32_t kCatalogItemMessage = 0x49D993D4;
     constexpr uint32_t kNetworkToolCommand = 0x4A2B2467;
@@ -2098,7 +2103,7 @@ bool SC4PlopAndPaintDirector::IsGroundPainting() const {
 
 bool SC4PlopAndPaintDirector::IsAnyToolActive() const {
     return propPainting_ || floraPainting_ || floraStripping_ || decalPainting_ || decalStripping_ || propStripping_ ||
-           groundPainting_ || scenePicking_;
+           groundPainting_ || scenePicking_ || networkToolControl_ != nullptr;
 }
 
 Ground::GroundPaintDocument* SC4PlopAndPaintDirector::GetGroundDocument() const {
