@@ -5,6 +5,9 @@ This release zip includes:
 - LICENSE.txt
 - THIRD_PARTY_NOTICES.txt
 
+The installer, the DLL and the Windows cache builder are signed with a Certum code signing certificate. Their
+Properties window in Windows shows the signer as "Open Source Developer Casper Van Gheluwe".
+
 Installation instructions:
 - Install SC4RenderServices v0.9.2 or newer first so SC4RenderServices.dll is already present in your Plugins folder.
 - SC4 Plop and Paint works with the game's built-in DirectX driver, SCD3D11 and scvk.

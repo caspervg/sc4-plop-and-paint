@@ -1,0 +1,132 @@
+name: Release
+
+# Builds, signs and attests the release zip for a vMAJOR.MINOR.PATCH tag with sc4-dll-actions, and leaves it
+# in a draft release. Check a Windows download with:
+#   gh attestation verify <file> --repo caspervg/sc4-plop-and-paint --deny-self-hosted-runners \
+#     --signer-repo caspervg/sc4-dll-actions --signer-digest 4adcb33b68b3163e57be969f34684adc40251cf9
+# The Linux archive is attested by this workflow itself.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate tag
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Release tags look like v1.0.0 or v1.0.0-rc.1, not $TAG_NAME"
+            exit 1
+          fi
+
+  build:
+    needs: check
+    # Our fork of memo33/sc4-dll-actions, branch feat/certum-signing, which adds the Certum signature.
+    # Change --signer-digest above with the pin.
+    uses: caspervg/sc4-dll-actions/.github/workflows/attested-build.yaml@4adcb33b68b3163e57be969f34684adc40251cf9
+    with:
+      build-os: windows-2022
+      install-cmake: true
+      build-script: |
+        $PSNativeCommandUseErrorActionPreference = $true
+        $tag = '${{ github.ref_name }}'
+        # CMake takes the version from the tag, and vcpkg needs its history for the baseline.
+        git fetch --no-tags --depth 1 --force origin "+refs/tags/${tag}:refs/tags/${tag}"
+        git -C vendor/vcpkg fetch --unshallow
+        ./vendor/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+        $env:VCPKG_ROOT = "$PWD/vendor/vcpkg"
+        $out = New-Item -ItemType Directory -Force -Path release-package
+
+        # One triplet at a time. A manifest install removes the packages of the other triplet.
+        ./vendor/vcpkg/vcpkg.exe install --triplet x86-windows-static-md
+        cmake --preset vs2022-win32-release
+        cmake --build --preset vs2022-win32-release-build --target SC4PlopAndPaint --parallel
+        python tools/make-sbom.py --target dll --triplet x86-windows-static-md --version $tag --output "$out/SC4PlopAndPaint.spdx.json"
+
+        ./vendor/vcpkg/vcpkg.exe install --triplet x64-windows-static
+        cmake --preset vs2022-x64-release
+        cmake --build --preset vs2022-x64-release-build --target SC4PlopAndPaintCli SC4PlopAndPaintCore_Tests --parallel
+        & ./cmake-build-release-visual-studio-x64/src/shared/tests/Release/SC4PlopAndPaintCore_Tests.exe
+        python tools/make-sbom.py --target cache-builder --triplet x64-windows-static --version $tag --output "$out/SC4PlopAndPaintCacheBuilder.spdx.json"
+
+        Copy-Item cmake-build-release-visual-studio/src/dll/Release/SC4PlopAndPaint.dll $out
+        Copy-Item cmake-build-release-visual-studio-x64/src/app/Release/SC4PlopAndPaintCli.exe "$out/_SC4PlopAndPaintCacheBuilder.exe"
+        & "$out/_SC4PlopAndPaintCacheBuilder.exe" --version
+        Copy-Item dist/README.txt, LICENSE.txt, dist/THIRD_PARTY_NOTICES.txt -Destination $out
+        ./tools/build-installer.ps1 -Version ($tag -replace '^v') -Dll "$out/SC4PlopAndPaint.dll" -CacheBuilder "$out/_SC4PlopAndPaintCacheBuilder.exe" -Out $out
+      build-output: release-package
+      artifact-name: SC4PlopAndPaint-${{ github.ref_name }}.zip
+      attestation-subject-path: |
+        SC4PlopAndPaint.dll
+        _SC4PlopAndPaintCacheBuilder.exe
+        SC4PlopAndPaint-*-Setup.exe
+      release-assets: |
+        release-package/SC4PlopAndPaint.spdx.json
+        release-package/SC4PlopAndPaintCacheBuilder.spdx.json
+      prerelease: ${{ contains(github.ref_name, '-') }}
+      # Tagged builds sign the files, then build the installer again with them and sign that too. The secrets
+      # live in this environment, which only the signing job can read.
+      certum-environment: release-signing
+      certum-cert-sha1: 45BC245CAEF017B93544E528F1C28A5E14C5E891
+      certum-post-sign-script: |
+        $PSNativeCommandUseErrorActionPreference = $true
+        $src = Join-Path $env:RUNNER_TEMP 'src'
+        git init -q $src
+        git -C $src fetch -q --depth 1 https://github.com/${{ github.repository }} ${{ github.sha }}
+        git -C $src checkout -q FETCH_HEAD
+        git -C $src submodule update -q --init --depth 1 vendor/sc4-properties
+        $version = '${{ github.ref_name }}' -replace '^v'
+        & "$src/tools/build-installer.ps1" -Version $version -Dll SC4PlopAndPaint.dll -CacheBuilder _SC4PlopAndPaintCacheBuilder.exe -Out . -Sign
+    secrets:
+      CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+      CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+    permissions:
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+      contents: write
+
+  build-linux:
+    needs: check
+    uses: ./.github/workflows/linux.yml
+
+  # Adds the Linux cache builder to the draft release that the build made.
+  publish-linux:
+    needs: [build, build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SC4PlopAndPaint-cli-linux-${{ github.sha }}
+          path: dist-linux
+
+      - name: Name Linux cache builder archive
+        run: |
+          mv dist-linux/SC4PlopAndPaintCacheBuilder-linux-x64.tar.gz \
+            "dist-linux/SC4PlopAndPaintCacheBuilder-${{ github.ref_name }}-linux-x64.tar.gz"
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist-linux/SC4PlopAndPaintCacheBuilder-${{ github.ref_name }}-linux-x64.tar.gz
+
+      - name: Add to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist-linux/* --repo "${{ github.repository }}"

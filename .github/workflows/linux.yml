@@ -1,0 +1,121 @@
+name: Linux cache builder
+
+# CI and the release call this. The shared release workflow cannot run the build container.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # manylinux_2_28 (AlmaLinux 8: glibc 2.28, GCC 14) keeps the binary runnable on older distributions.
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          # Full perl (all core modules, e.g. IPC::Cmd, Time::Piece) is needed by openssl's Configure (pulled in via curl).
+          dnf install -y libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel \
+            mesa-libGL-devel mesa-libGLU-devel zip unzip perl
+          pipx install ninja
+          # The workspace is owned by the runner user, not the container's root user.
+          git config --global --add safe.directory '*'
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vcpkg-archives
+          key: vcpkg-x64-linux-${{ github.run_id }}
+          restore-keys: vcpkg-x64-linux-
+
+      - name: Fetch full vcpkg history
+        run: |
+          if [ "$(git -C vendor/vcpkg rev-parse --is-shallow-repository)" = "true" ]; then
+            git -C vendor/vcpkg fetch --unshallow
+          fi
+
+      - name: Bootstrap vcpkg
+        run: |
+          ./vendor/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          echo "VCPKG_ROOT=$GITHUB_WORKSPACE/vendor/vcpkg" >> "$GITHUB_ENV"
+          mkdir -p .vcpkg-archives
+          echo "VCPKG_BINARY_SOURCES=clear;files,$GITHUB_WORKSPACE/.vcpkg-archives,readwrite" >> "$GITHUB_ENV"
+
+      - name: Install vcpkg dependencies
+        run: ./vendor/vcpkg/vcpkg install --triplet x64-linux
+
+      - name: Build CLI
+        run: |
+          cmake --preset linux-x64-release
+          cmake --build --preset linux-x64-release-build --target SC4PlopAndPaintCli --parallel
+
+      - name: Check binary portability
+        run: |
+          cli=cmake-build-release-linux/src/app/SC4PlopAndPaintCli
+          ldd "$cli"
+          newest_glibc=$(objdump -T "$cli" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "Newest required glibc symbol version: $newest_glibc"
+          if [ "$(printf '%s\n' "$newest_glibc" GLIBC_2.28 | sort -V | tail -1)" != "GLIBC_2.28" ]; then
+            echo "The cache builder requires a glibc newer than 2.28"
+            exit 1
+          fi
+          if objdump -T "$cli" | grep -q 'GLIBCXX_'; then
+            echo "The cache builder links libstdc++ dynamically; expected it to be static"
+            exit 1
+          fi
+
+      - name: Assemble package
+        run: |
+          pkg=staging-cli-linux/SC4PlopAndPaintCacheBuilder
+          mkdir -p "$pkg"
+          install -m 755 cmake-build-release-linux/src/app/SC4PlopAndPaintCli "$pkg/SC4PlopAndPaintCacheBuilder"
+          install -m 755 dist/linux/rebuild-cache.sh "$pkg/rebuild-cache.sh"
+          cp vendor/sc4-properties/new_properties.xml "$pkg/PropertyMapper.xml"
+          cp dist/linux/README.txt LICENSE.txt dist/THIRD_PARTY_NOTICES.txt "$pkg/"
+
+      - name: Smoke test packaged CLI
+        run: |
+          cli="$GITHUB_WORKSPACE/staging-cli-linux/SC4PlopAndPaintCacheBuilder/SC4PlopAndPaintCacheBuilder"
+          "$cli" --version
+
+          # Fake Wine prefix with lowercase folder names; run from another directory so
+          # PropertyMapper.xml has to be found next to the executable.
+          prefix=$(mktemp -d)
+          game="$prefix/drive_c/Program Files (x86)/SimCity 4 Deluxe Edition"
+          mkdir -p "$game/apps" "$prefix/drive_c/users/steamuser/Documents/SimCity 4/Plugins"
+          touch "$game/apps/simcity 4.exe"
+          cd "$(mktemp -d)"
+          "$cli" --scan --wine-prefix "$prefix" | tee scan.log
+          grep -F "Game Root: $game" scan.log
+          grep -F "User Plugins: $prefix/drive_c/users/steamuser/Documents/SimCity 4/Plugins" scan.log
+          grep -F "Loaded property mapper from" scan.log
+
+      - name: Generate SBOM for Linux Cache Builder (SPDX)
+        run: |
+          python3 tools/make-sbom.py --target cache-builder --triplet x64-linux --version "${{ github.ref_name }}" \
+            --output staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux.spdx.json
+
+      - name: Create archive
+        run: |
+          # Archived here so the executable bits survive the artifact upload.
+          tar -C staging-cli-linux -czf staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux-x64.tar.gz SC4PlopAndPaintCacheBuilder
+
+      - name: Upload Linux CLI artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SC4PlopAndPaint-cli-linux-${{ github.sha }}
+          compression-level: 0
+          path: |
+            staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux-x64.tar.gz
+            staging-cli-linux/SC4PlopAndPaintCacheBuilder-linux.spdx.json
