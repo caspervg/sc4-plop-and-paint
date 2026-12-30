@@ -141,7 +141,11 @@ void ScenePickStatusPanel::RenderHoveredThumbnail_(const ScenePickResult& hovere
     }
     else if (const auto* lot = std::get_if<PickedLot>(&hovered)) {
         if (lots_ != nullptr) {
-            if (const Building* building = lots_->FindBuildingByLotInstanceId(lot->lotInstanceId)) {
+            const Building* building = lots_->FindBuildingByInstanceId(lot->buildingInstanceId);
+            if (!building) {
+                building = lots_->FindBuildingByLotInstanceId(lot->lotInstanceId);
+            }
+            if (building) {
                 kind = ThumbnailKind::Building;
                 key = MakeGIKey(building->groupId.value(), building->instanceId.value());
             }

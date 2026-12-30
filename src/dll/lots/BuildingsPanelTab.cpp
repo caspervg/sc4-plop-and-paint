@@ -126,7 +126,10 @@ void BuildingsPanelTab::OnDeviceReset(uint32_t deviceGeneration) {
 }
 
 void BuildingsPanelTab::HandlePickedLot_(const PickedLot& picked) {
-    const Building* building = lots_->FindBuildingByLotInstanceId(picked.lotInstanceId);
+    const Building* building = lots_->FindBuildingByInstanceId(picked.buildingInstanceId);
+    if (!building) {
+        building = lots_->FindBuildingByLotInstanceId(picked.lotInstanceId);
+    }
     if (!building) {
         LOG_WARN("Picked lot 0x{:08X}, but it is not present in the lot cache", picked.lotInstanceId);
         return;
@@ -438,7 +441,11 @@ void BuildingsPanelTab::RenderLotRow_(const Lot& lot) {
 
     // Name: a selectable for the full-row highlight. A double-click plops, or one click while plopping.
     ImGui::TableNextColumn();
-    if (ImGui::Selectable(lot.name.c_str(), false,
+    const size_t buildingCount = lots_->CountBuildingsOfLot(lot.instanceId.value());
+    const std::string label = buildingCount > 1
+                                  ? lot.name + " (random: 1 of " + std::to_string(buildingCount) + " buildings)"
+                                  : lot.name;
+    if (ImGui::Selectable(label.c_str(), false,
                           ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap |
                           ImGuiSelectableFlags_AllowDoubleClick) &&
         (ImGui::IsMouseDoubleClicked(0) || director_->IsLotPlopping())) {

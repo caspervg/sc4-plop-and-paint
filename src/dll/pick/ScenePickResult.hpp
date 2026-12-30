@@ -62,6 +62,8 @@ struct PickedDecal {
 struct PickedLot {
     // Lot configuration (exemplar) instance ID, as used by TriggerLotPlop.
     uint32_t lotInstanceId{0};
+    // The building that stands on the lot, 0 for an empty lot.
+    uint32_t buildingInstanceId{0};
     std::string name{};
     cS3DVector3 position{};
     // World-space XZ footprint of the lot for the overlay highlight.

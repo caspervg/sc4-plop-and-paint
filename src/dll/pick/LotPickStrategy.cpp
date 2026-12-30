@@ -1,6 +1,7 @@
 #include "LotPickStrategy.hpp"
 
 #include "SC4Rect.h"
+#include "cISC4BuildingOccupant.h"
 #include "cISC4Lot.h"
 #include "cISC4LotConfiguration.h"
 #include "cISC4LotManager.h"
@@ -42,6 +43,9 @@ std::optional<ScenePickResult> LotPickStrategy::Pick(const ScenePickContext& con
     PickedLot result;
     result.lotInstanceId = config->GetID();
     result.position = context.cursorWorld;
+    if (cISC4BuildingOccupant* building = lot->GetBuilding()) {
+        result.buildingInstanceId = building->GetBuildingType();
+    }
 
     cRZBaseString name;
     if (config->GetName(name)) {

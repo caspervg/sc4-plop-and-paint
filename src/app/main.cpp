@@ -764,14 +764,23 @@ namespace {
 
                     if (auto parsedLot = parser.
                         parseLotConfig(*exemplarResult, tgi, buildingMap, familyToBuildingsMap)) {
-                        // Get building for this lot
-                        auto buildingIt = builtBuildings.find(parsedLot->buildingInstanceId);
-                        if (buildingIt != builtBuildings.end()) {
-                            Lot lot = parser.lotFromParsed(*parsedLot);
+                        // A family lot can grow any building of its family, so each of them lists it.
+                        const std::vector direct{parsedLot->buildingInstanceId};
+                        const auto& members = parsedLot->isFamilyReference
+                                                  ? familyToBuildingsMap.at(parsedLot->buildingFamilyId)
+                                                  : direct;
+                        std::vector<Building*> owners;
+                        for (const uint32_t member : members) {
+                            if (const auto it = builtBuildings.find(member); it != builtBuildings.end()) {
+                                owners.push_back(&it->second);
+                            }
+                        }
+
+                        if (!owners.empty()) {
+                            const Lot lot = parser.lotFromParsed(*parsedLot);
                             if (parsedLot->isFamilyReference) {
-                                logger.trace("  Lot: {} (0x{:08X}) [family 0x{:08X} -> building 0x{:08X}]",
-                                             lot.name, lot.instanceId.get(),
-                                             parsedLot->buildingFamilyId, parsedLot->buildingInstanceId);
+                                logger.trace("  Lot: {} (0x{:08X}) [family 0x{:08X}, {} buildings]", lot.name,
+                                             lot.instanceId.get(), parsedLot->buildingFamilyId, owners.size());
                             }
                             else {
                                 logger.trace("  Lot: {} (0x{:08X})", lot.name, lot.instanceId.get());
@@ -779,7 +788,9 @@ namespace {
                             const uint64_t lotKey = (static_cast<uint64_t>(lot.groupId.value()) << 32) |
                                 static_cast<uint64_t>(lot.instanceId.value());
                             if (seenLotKeys.insert(lotKey).second) {
-                                buildingIt->second.lots.push_back(lot);
+                                for (Building* owner : owners) {
+                                    owner->lots.push_back(lot);
+                                }
                                 lotsFound++;
                                 ++itemCountsByFile[filePath].lots;
                             }
@@ -790,9 +801,8 @@ namespace {
                         }
                         else {
                             if (parsedLot->isFamilyReference) {
-                                logger.warn(
-                                    "  Lot {} references family 0x{:08X} but resolved building 0x{:08X} not found",
-                                    parsedLot->name, parsedLot->buildingFamilyId, parsedLot->buildingInstanceId);
+                                logger.warn("  Lot {} references family 0x{:08X} but none of its buildings was read",
+                                            parsedLot->name, parsedLot->buildingFamilyId);
                             }
                             else {
                                 logger.warn("  Lot {} references unknown building 0x{:08X}",
