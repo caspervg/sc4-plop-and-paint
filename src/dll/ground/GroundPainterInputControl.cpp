@@ -397,7 +397,10 @@ bool GroundPainterInputControl::OnMouseDownL(const int32_t x, const int32_t z, c
         return false;
     }
     if (IsMiddle_()) {
-        return true;
+        if (KeyHeld(VK_MBUTTON)) {
+            return true;
+        }
+        OnMouseUpM(x, z, modifiers);  // its release went elsewhere
     }
     if (gesture_ != Gesture::None) {
         OnMouseUpL(x, z, modifiers);  // its release went elsewhere, such as to the panel
