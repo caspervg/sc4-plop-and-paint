@@ -542,7 +542,7 @@ void DecalPanelTab::RefreshShown_() {
     if (!shownDirty_ && appliedSearch_ == searchBuf_ && appliedFavoritesOnly_ == favoritesOnly_ &&
         appliedFavoriteCount_ == favoriteCount && appliedWealth_ == wealthFilter_ &&
         appliedDilapidation_ == dilapidationFilter_ && appliedBase_ == kindFilter_.base &&
-        appliedOverlay_ == kindFilter_.overlay && appliedTotal_ == decals_->Count() &&
+        appliedOverlay_ == kindFilter_.overlay && appliedSidewalk_ == kindFilter_.sidewalk && appliedTotal_ == decals_->Count() &&
         appliedPack_ == packFilter_.Selected()) {
         return;
     }
@@ -554,6 +554,7 @@ void DecalPanelTab::RefreshShown_() {
     appliedDilapidation_ = dilapidationFilter_;
     appliedBase_ = kindFilter_.base;
     appliedOverlay_ = kindFilter_.overlay;
+    appliedSidewalk_ = kindFilter_.sidewalk;
     appliedTotal_ = decals_->Count();
     appliedPack_ = packFilter_.Selected();
     BuildFilteredIndices_(shown_);

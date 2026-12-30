@@ -103,6 +103,7 @@ private:
     int         appliedDilapidation_{0};
     bool        appliedBase_{true};
     bool        appliedOverlay_{true};
+    bool        appliedSidewalk_{true};
     size_t      appliedTotal_{0};
     int32_t     appliedPack_{PackFilter::kAllPacks};
 
