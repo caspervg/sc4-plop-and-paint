@@ -511,7 +511,16 @@ namespace {
 
             // The override networks of the NAM. This comes first: RUL2 is some 50 MB, and after the exemplar
             // scan the 32-bit address space has no room for it. Their pictures are rendered after the scan.
-            NetworksCache networksCache = NetworkDiscovery::Discover(indexService);
+            NetworksCache networksCache;
+            bool networksRead = false;
+            try {
+                networksCache = NetworkDiscovery::Discover(indexService);
+                networksRead = true;
+            }
+            catch (const std::exception& error) {
+                logger.error("The Networks tab stays as it was, because a network rule file could not be read. "
+                             "Check your network mods. ({})", error.what());
+            }
 
             // Use the index service to get exemplars and cohorts across all files.
             logger.info("Processing exemplar/cohort records using type index...");
